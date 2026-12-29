@@ -32,7 +32,19 @@ while IFS= read -r -d '' status && IFS= read -r -d '' path; do
 
   if [[ "$lower" == *.rpt.def.txt ]]; then
     report="${path%.def.txt}"
-    if [[ "$status" != "D" ]] && ! git cat-file -e "$head:$report" 2>/dev/null; then
+    if git cat-file -e "$head:$report" 2>/dev/null; then
+      # Changes to the report itself are validated below.
+      git diff --quiet "$merge_base" "$head" -- "$report" || continue
+      if [[ "$status" == "D" ]]; then
+        fail "$path" "Review file was removed but the report still exists."
+      elif (( $(git cat-file -s "$head:$report") < 1024 )); then
+        oid="$(git cat-file blob "$head:$report" | tr -d '\0' | sed -n 's/^oid sha256://p')"
+        recorded="$(git cat-file blob "$head:$path" | sed -n 's/^Source\.SHA256: //p' | tr -d '\r')"
+        if [[ -n "$oid" && "$recorded" != "$oid" ]]; then
+          fail "$path" "Review file is out of date. Regenerate it from the current report."
+        fi
+      fi
+    elif [[ "$status" != "D" ]]; then
       fail "$path" "Review file has no matching report."
     fi
     continue

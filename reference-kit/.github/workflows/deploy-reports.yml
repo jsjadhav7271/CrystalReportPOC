@@ -61,6 +61,8 @@ jobs:
             if ($actual -ne $hash) { throw "Checksum mismatch for $file" }
           }
 
+          if (-not (Test-Path -LiteralPath (Join-Path $package 'reports'))) { throw 'The package contains no reports.' }
+          New-Item -ItemType Directory -Force -Path $env:TARGET_DIR | Out-Null
           $backup = Join-Path $env:BACKUP_DIR (Get-Date -Format 'yyyyMMdd-HHmmss')
           robocopy $env:TARGET_DIR $backup /E /R:2 /W:5 | Out-Host
           if ($LASTEXITCODE -ge 8) { throw "Backup failed ($LASTEXITCODE)." }

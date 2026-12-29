@@ -3,5 +3,5 @@
 *.[rR][pP][tT] filter=lfs diff=lfs merge=lfs -text lockable
 
 # Generated review files are plain text and are compared line by line.
-*.rpt.def.txt text eol=lf
+*.[rR][pP][tT].def.txt text eol=lf
 *.sh text eol=lf
