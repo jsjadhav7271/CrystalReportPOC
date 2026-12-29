@@ -1,0 +1,13 @@
+name: tmp-probe
+on: push
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: git lfs locks --json
+      - run: bash reference-kit/scripts/check-report-changes.sh HEAD~1 HEAD probe

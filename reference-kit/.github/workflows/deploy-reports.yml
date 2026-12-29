@@ -1,0 +1,72 @@
+name: Deploy reports
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-reports-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - name: Build report package
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          find reports -type f -iname '*.rpt' -print0 | xargs -0 -r cp --parents -t dist
+          cd dist
+          find . -type f -iname '*.rpt' -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
+          echo "${{ github.sha }}" > COMMIT
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ github.sha }}
+          path: dist/
+
+  deploy:
+    needs: package
+    # A self-hosted Windows runner inside the network that can reach the report server.
+    runs-on: [self-hosted, windows, reports]
+    environment: ${{ github.event_name == 'release' && 'production' || 'test' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: reports-${{ github.sha }}
+          path: package
+      - name: Verify and copy reports
+        shell: powershell
+        env:
+          TARGET_DIR: ${{ vars.REPORTS_TARGET_DIR }}
+          BACKUP_DIR: ${{ vars.REPORTS_BACKUP_DIR }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:TARGET_DIR -or -not $env:BACKUP_DIR) { throw 'REPORTS_TARGET_DIR and REPORTS_BACKUP_DIR must be set.' }
+          $package = (Resolve-Path package).Path
+
+          foreach ($line in Get-Content (Join-Path $package 'SHA256SUMS')) {
+            $hash, $file = $line -split '  ', 2
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $package $file)).Hash
+            if ($actual -ne $hash) { throw "Checksum mismatch for $file" }
+          }
+
+          $backup = Join-Path $env:BACKUP_DIR (Get-Date -Format 'yyyyMMdd-HHmmss')
+          robocopy $env:TARGET_DIR $backup /E /R:2 /W:5 | Out-Host
+          if ($LASTEXITCODE -ge 8) { throw "Backup failed ($LASTEXITCODE)." }
+
+          robocopy (Join-Path $package 'reports') $env:TARGET_DIR *.rpt /MIR /R:2 /W:5 | Out-Host
+          if ($LASTEXITCODE -ge 8) { throw "Deployment failed ($LASTEXITCODE). Restore from $backup." }
+
+          Copy-Item (Join-Path $package 'COMMIT') (Join-Path $env:TARGET_DIR 'DEPLOYED_COMMIT.txt') -Force
+          exit 0
