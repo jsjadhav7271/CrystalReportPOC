@@ -9,5 +9,5 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: git lfs locks --json
+      - run: git lfs locks --json | jq -e 'length > 0'
       - run: bash reference-kit/scripts/check-report-changes.sh HEAD~1 HEAD probe

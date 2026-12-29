@@ -14,10 +14,17 @@ fail() {
   failures=$((failures + 1))
 }
 
-locks="$(git lfs locks --json)"
-
 changed="$(mktemp)"
-trap 'rm -f "$changed"' EXIT
+lock_errors="$(mktemp)"
+trap 'rm -f "$changed" "$lock_errors"' EXIT
+
+locks="$(git lfs locks --json 2> "$lock_errors")" || { cat "$lock_errors" >&2; exit 1; }
+if [[ -s "$lock_errors" ]]; then
+  cat "$lock_errors" >&2
+  echo "::error::Could not reliably read Git LFS locks."
+  exit 1
+fi
+jq -e 'type == "array"' <<< "$locks" > /dev/null
 git diff --no-renames --name-status -z "$merge_base" "$head" > "$changed"
 
 while IFS= read -r -d '' status && IFS= read -r -d '' path; do
