@@ -1,0 +1,15 @@
+# Replace @your-org/report-reviewers and @your-org/devops with real teams that have write access.
+# CODEOWNERS paths are case-sensitive and do not support [ ] ranges.
+
+/reports/            @your-org/report-reviewers
+*.rpt                @your-org/report-reviewers
+*.RPT                @your-org/report-reviewers
+*.rpt.def.txt        @your-org/report-reviewers
+*.RPT.def.txt        @your-org/report-reviewers
+
+# Protect the configuration that enforces this process.
+/.gitattributes      @your-org/devops
+/.lfsconfig          @your-org/devops
+/.github/            @your-org/devops
+/scripts/            @your-org/devops
+/tools/              @your-org/devops

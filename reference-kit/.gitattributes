@@ -1,0 +1,7 @@
+# Store Crystal Reports templates in Git LFS and keep them read-only until locked.
+# Bracket globs match .rpt, .RPT and mixed case on both Windows and Linux.
+*.[rR][pP][tT] filter=lfs diff=lfs merge=lfs -text lockable
+
+# Generated review files are plain text and are compared line by line.
+*.[rR][pP][tT].def.txt text eol=lf
+*.sh text eol=lf
