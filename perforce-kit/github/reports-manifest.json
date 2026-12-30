@@ -1,0 +1,11 @@
+{
+  "depotPath": "//reports/main/",
+  "changelist": 1234,
+  "reports": [
+    {
+      "path": "Finance/Invoice.rpt",
+      "revision": 7,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}
