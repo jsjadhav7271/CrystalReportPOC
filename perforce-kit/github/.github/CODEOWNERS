@@ -1,0 +1,4 @@
+# Replace the placeholder teams with real teams that have write access.
+/reports-manifest.json   @your-org/report-reviewers
+/scripts/P4Reports.psm1  @your-org/devops
+/.github/                @your-org/devops

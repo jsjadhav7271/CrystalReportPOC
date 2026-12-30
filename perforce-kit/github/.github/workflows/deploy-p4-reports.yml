@@ -1,0 +1,50 @@
+name: Deploy reports from P4
+
+on:
+  push:
+    branches: [main]
+    paths: [reports-manifest.json]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-p4-reports-${{ github.event_name == 'release' && 'production' || 'test' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # A self-hosted Windows runner with the P4 command-line client installed
+    # and network access to both the P4 server and the report server.
+    runs-on: [self-hosted, windows, reports]
+    environment: ${{ github.event_name == 'release' && 'production' || 'test' }}
+    timeout-minutes: 20
+    env:
+      P4PORT: ${{ vars.P4PORT }}
+      P4USER: ${{ vars.P4USER }}
+      P4TICKETS: ${{ github.workspace }}\.p4tickets
+      P4TRUST: ${{ github.workspace }}\.p4trust
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download, verify and deploy reports
+        shell: powershell
+        env:
+          P4_LOGIN_PASSWORD: ${{ secrets.P4_LOGIN_PASSWORD }}
+          P4_FINGERPRINT: ${{ vars.P4_FINGERPRINT }}
+          TARGET_DIR: ${{ vars.REPORTS_TARGET_DIR }}
+          BACKUP_DIR: ${{ vars.REPORTS_BACKUP_DIR }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:TARGET_DIR -or -not $env:BACKUP_DIR) { throw 'REPORTS_TARGET_DIR and REPORTS_BACKUP_DIR must be set.' }
+          Import-Module .\scripts\P4Reports.psm1
+          try {
+            Connect-P4Server -Fingerprint $env:P4_FINGERPRINT
+            $env:P4_LOGIN_PASSWORD = $null
+            Publish-P4Release -Manifest reports-manifest.json -TargetDir $env:TARGET_DIR -BackupDir $env:BACKUP_DIR
+          }
+          finally {
+            Remove-Item -LiteralPath $env:P4TICKETS, $env:P4TRUST -Force -ErrorAction SilentlyContinue
+          }
